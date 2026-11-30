@@ -245,6 +245,12 @@ condominio  ← tabela raiz
 
 ## Observações
 
+### Arquivos de anexos compartilhados
+
+Cada linha de `anexos` pertence a uma transação, mas `caminho_local` não é único: após a deduplicação, várias linhas podem apontar para o mesmo arquivo físico da competência e do condomínio. O `nome_original` e a `extensao` continuam pertencendo a cada registro e não precisam coincidir com o nome físico mantido. O dashboard exibe o nome original e usa o caminho local para abrir o arquivo.
+
+O deduplicador compara extensão, tamanho e conteúdo dos comprovantes registrados na mesma pasta. Ele atualiza os caminhos das linhas de `anexos` em uma transação SQLite e depois remove as cópias físicas que não sejam mais referenciadas por `anexos` ou `prestacoes_contas`. `ON DELETE CASCADE` atua nas linhas do banco; não gerencia os arquivos físicos. Os detalhes e comandos estão no [README](../../README.md#deduplicar-comprovantes).
+
 > [!IMPORTANT]
 > - A tabela `condominio` é a **tabela raiz** do modelo de dados. Toda execução do scrapper deve preencher o
     condomínio antes de gravar dados nas tabelas dependentes.

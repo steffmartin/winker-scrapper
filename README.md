@@ -100,6 +100,37 @@ configuração):
 
    Na tela **Importação**, selecione o arquivo de configuração do condomínio ativo. O arquivo de exemplo não aparece na lista. Ao iniciar, os parâmetros são salvos e a associação é lembrada para o condomínio; o console permite responder às solicitações do extrator e continua disponível durante a navegação. A opção “Não aguardar ao finalizar” dispensa a confirmação final. O atalho e o comando manual continuam disponíveis.
 
+### Selecionar páginas de um comprovante em PDF
+
+Na tela **Revisão**, ao editar um lançamento que permite adicionar comprovantes, clique no botão `+` e selecione o arquivo. Para um PDF com mais de uma página, o sistema pergunta se deseja escolher páginas específicas:
+
+- **Não:** o documento inteiro é adicionado.
+- **Sim:** informe números e intervalos separados por vírgulas, como `1,4-6,11,30`. A primeira página é a `1`, e os intervalos incluem as duas extremidades. Clique em **Adicionar** e depois em **Salvar** na revisão.
+
+PDFs com apenas uma página e anexos de outros tipos, como imagens, são adicionados diretamente. A seleção de páginas está disponível para comprovantes de lançamentos; os documentos de prestação de contas adicionados na revisão de meses seguem inteiros.
+
+Ao salvar uma seleção, o backend cria um novo PDF com as páginas escolhidas, sem recomprimir o conteúdo das páginas. O arquivo original não é alterado. Se a lista tiver formato inválido, intervalo invertido ou página fora do documento, o sistema exibe o erro e não grava a revisão nem seus anexos. Remova o documento da lista e adicione-o novamente para corrigir a seleção. Se o PDF não puder ser lido, o sistema informa o erro e não o adiciona.
+
+### Deduplicar comprovantes
+
+Durante a extração, depois de salvar o mês e seus arquivos, o extrator deduplica seus comprovantes se tiver encontrado a prestação de contas da competência. Se não a encontrar, não executa essa etapa para o mês. A comparação fica restrita à pasta de cada condomínio e competência; não compartilha arquivos entre meses ou condomínios.
+
+Para processar um período retroativamente, execute na raiz do projeto:
+
+```powershell
+python -m extrator.deduplicar_anexos 2025-01 2025-12
+```
+
+As competências inicial e final usam `AAAA-MM` e são inclusivas. A execução manual abrange todos os condomínios e meses cadastrados no intervalo, inclusive meses sem prestação de contas. Sem argumentos, o comando solicita as duas competências interativamente. Também é possível usar um atalho local `Deduplicar_Anexos.lnk`, quando configurado; arquivos `.lnk` são locais e não são versionados.
+
+Os candidatos são arquivos de anexos registrados no banco, presentes na pasta da competência. Eles precisam ter a mesma extensão, sem distinguir maiúsculas de minúsculas, o mesmo tamanho e o mesmo SHA-256; o conteúdo também é comparado byte a byte. Por exemplo, `.PDF` e `.pdf` podem ser deduplicados, mas `.pdf` e `.bin` não. A prestação de contas não é candidata: o processo mantém um arquivo caso ela ainda o referencie.
+
+Os caminhos dos anexos duplicados são atualizados no banco antes da remoção dos arquivos sem referências. Cada anexo conserva seu `nome_original`, mesmo quando compartilha um caminho físico com outro. O resumo informa a quantidade removida; no nível `DEBUG`, o log lista somente os candidatos duplicados, os caminhos mantidos e os removidos ou preservados por outra referência. Para ativar os detalhes na execução manual pelo PowerShell:
+
+```powershell
+$env:LOG_LEVEL = 'DEBUG'
+python -m extrator.deduplicar_anexos 2025-01 2025-12
+```
 
 ---
 
@@ -146,16 +177,7 @@ O projeto está organizado da seguinte maneira:
   credenciais para execução do scraper e inicialização do dashboard.
 * **[`compartilhado/database/`](compartilhado/database/)**: Contém o arquivo do banco de dados SQLite local (
   `winker_data.db`) utilizado pelo extrator e lido pelo dashboard. Consulte o
-  [`compartilhado/database/diagrama_er.md`](compartilhado/database/diagrama_er.md) para visualizar o diagrama de entidade-relacionamento completo
-
-Para deduplicar comprovantes retroativamente, abra o atalho `Deduplicar_Anexos.lnk`
-e informe as competências inicial e final inclusivas. Pela linha de comando, use
-`python -m extrator.deduplicar_anexos 2025-01 2025-12`. A execução manual inclui todos os condomínios e meses no intervalo;
-durante a extração, a deduplicação ocorre somente quando a prestação de contas é encontrada.
-São deduplicados arquivos com conteúdo e extensão iguais, sem distinguir maiúsculas de minúsculas na extensão.
-No nível `DEBUG`, os registros mostram os arquivos mantidos, os duplicados removidos e os caminhos que os substituem.
-Para a execução manual no PowerShell, defina `$env:LOG_LEVEL = 'DEBUG'` antes de chamar o comando.
-  das tabelas.
+  [`compartilhado/database/diagrama_er.md`](compartilhado/database/diagrama_er.md) para visualizar o diagrama de entidade-relacionamento completo das tabelas.
 * **[`dashboard/compilados/`](dashboard/compilados/)**: Contém os arquivos estáticos prontos para produção do
   frontend gerados pelo compilador do Angular.
 * **[`dashboard/`](dashboard)**: O repositório de desenvolvimento contendo o código-fonte em
