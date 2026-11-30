@@ -37,6 +37,7 @@ from extrator.arquivos import download_http_file, download_file_from_button, dow
 from extrator.inadimplencia import extract_inadimplencia_from_pdf, extract_inadimplencia_boleto
 from extrator.transacoes import extract_list_from_modal, ler_transacoes_mes
 from extrator.prestacao_contas import extrair_prestacao_contas
+from extrator.deduplicar_anexos import deduplicar_mes
 from extrator.navegacao import (set_ion_datetime, wait_for_new_list_and_items,
     wait_for_list_close, close_last_modal)
 from extrator.condominio import (extract_condominio_and_gestao, capturar_sessao_api,
@@ -408,6 +409,9 @@ class WinkerScraper:
                                     self.lista_contas_db, self.regras_preenchimento,
                                     salvar=save_extraction_data_to_db, atualizar_arquivos=_atualizar_arquivos_mes)
                                 self.total_downloads_anexos += quantidade_anexos
+
+                                if prestacao_contas_info:
+                                    deduplicar_mes(project_root, mes_id)
 
                                 update_current_audit()
                             except Exception:

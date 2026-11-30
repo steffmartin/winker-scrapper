@@ -54,6 +54,41 @@ class RevisaoBancoIsoladoTest(unittest.TestCase):
         caminho = os.path.join(self.pasta.name, models.Anexos.get().caminho_local)
         self.assertEqual([int(p.mediabox.width) for p in PdfReader(caminho).pages], [100, 300, 400])
 
+    def test_remover_anexo_compartilhado_preserva_arquivo(self):
+        categoria = models.Categorias.create(mes_id=self.mes)
+        sub = models.Subcategorias.create(categoria_id=categoria)
+        primeira = models.Transacoes.create(subcategoria_id=sub)
+        segunda = models.Transacoes.create(subcategoria_id=sub)
+        caminho = 'compartilhado.pdf'
+        with open(os.path.join(self.pasta.name, caminho), 'wb') as arquivo:
+            arquivo.write(b'comprovante')
+        a = models.Anexos.create(transacao_id=primeira, caminho_local=caminho)
+        models.Anexos.create(transacao_id=segunda, caminho_local=caminho)
+        self.api._raiz_projeto = self.pasta.name
+        resultado = self.api.update_registro_revisado('lancamentos', {'id': primeira.id, 'anexos_removidos': [a.id]})
+        self.assertEqual(resultado['status'], 'success')
+        self.assertTrue(os.path.exists(os.path.join(self.pasta.name, caminho)))
+
+    def test_alterar_extensao_de_anexo_compartilhado_preserva_outro(self):
+        categoria = models.Categorias.create(mes_id=self.mes)
+        sub = models.Subcategorias.create(categoria_id=categoria)
+        primeira = models.Transacoes.create(subcategoria_id=sub)
+        segunda = models.Transacoes.create(subcategoria_id=sub)
+        caminho = 'compartilhado.pdf'
+        with open(os.path.join(self.pasta.name, caminho), 'wb') as arquivo:
+            arquivo.write(b'comprovante')
+        a = models.Anexos.create(transacao_id=primeira, caminho_local=caminho, extensao='pdf')
+        b = models.Anexos.create(transacao_id=segunda, caminho_local=caminho, extensao='pdf')
+        self.api._raiz_projeto = self.pasta.name
+        resultado = self.api.update_registro_revisado('documentos', {'id': a.id, 'tipo_doc': 'C', 'extensao': 'txt'})
+        self.assertEqual(resultado['status'], 'success')
+        self.assertEqual(models.Anexos.get_by_id(b.id).caminho_local, caminho)
+        novo_caminho = models.Anexos.get_by_id(a.id).caminho_local
+        self.assertNotEqual(novo_caminho, caminho)
+        with open(os.path.join(self.pasta.name, novo_caminho), 'rb') as arquivo:
+            self.assertEqual(arquivo.read(), b'comprovante')
+        self.assertTrue(os.path.exists(os.path.join(self.pasta.name, caminho)))
+
     def test_inicializacao_sem_banco_ou_sem_condominio_retorna_erro(self):
         ausente = Api(db_path=os.path.join(self.pasta.name, 'ausente.db'))
         self.assertEqual(ausente.init_error, 'Banco de dados não encontrado.')

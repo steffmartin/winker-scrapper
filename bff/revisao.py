@@ -243,9 +243,12 @@ class Revisao:
                                 anexo = models.Anexos.get_by_id(a_id)
                                 if anexo.transacao_id.id == reg.id:
                                     abs_file_path = os.path.join(self.ctx.raiz_projeto, anexo.caminho_local)
-                                    if os.path.exists(abs_file_path):
-                                        os.remove(abs_file_path)
+                                    caminho = anexo.caminho_local
                                     anexo.delete_instance()
+                                    if (not models.Anexos.select().where(models.Anexos.caminho_local == caminho).exists()
+                                            and not models.PrestacoesContas.select().where(models.PrestacoesContas.caminho_local == caminho).exists()
+                                            and os.path.exists(abs_file_path)):
+                                        os.remove(abs_file_path)
                             except models.Anexos.DoesNotExist:
                                 pass
 
@@ -290,9 +293,17 @@ class Revisao:
                         old_path = os.path.join(self.ctx.raiz_projeto, reg.caminho_local)
                         new_path = f"{os.path.splitext(old_path)[0]}.{ext_nova}"
                         if os.path.exists(old_path):
-                            os.rename(old_path, new_path)
+                            compartilhado = tipo_doc == 'C' and (
+                                models.Anexos.select().where((models.Anexos.caminho_local == reg.caminho_local) & (models.Anexos.id != reg.id)).exists()
+                                or models.PrestacoesContas.select().where(models.PrestacoesContas.caminho_local == reg.caminho_local).exists())
+                            if compartilhado:
+                                import uuid
+                                new_path = f"{os.path.splitext(old_path)[0]}_{uuid.uuid4().hex}.{ext_nova}"
+                                shutil.copy2(old_path, new_path)
+                            else:
+                                os.rename(old_path, new_path)
                             
-                        reg.caminho_local = f"{os.path.splitext(reg.caminho_local)[0]}.{ext_nova}"
+                        reg.caminho_local = os.path.relpath(new_path, self.ctx.raiz_projeto).replace('\\', '/')
                         if reg.nome_original:
                             reg.nome_original = f"{os.path.splitext(reg.nome_original)[0]}.{ext_nova}"
                         reg.extensao = ext_nova

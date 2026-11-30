@@ -74,7 +74,9 @@ class FluxoExtracaoTest(unittest.TestCase):
                                 datetime(2025, 1, 1), datetime(2025, 1, 31), True)
 
     def test_mes_com_receita_grava_hierarquia_e_auditoria(self):
-        self.executar()
+        with patch.object(extrator, 'deduplicar_mes') as deduplicar:
+            self.executar()
+            deduplicar.assert_not_called()
         mes = models.Meses.get()
         transacao = models.Transacoes.get()
         auditoria = models.Auditoria.get()
@@ -115,7 +117,9 @@ class FluxoExtracaoTest(unittest.TestCase):
         resposta = self.pc.expect_response.return_value.__enter__.return_value.value
         resposta.json.return_value = {'return': {'document_link': 'https://exemplo.test/documento.pdf'}}
         baixar = self.preparar_download()
-        self.executar()
+        with patch.object(extrator, 'deduplicar_mes') as deduplicar:
+            self.executar()
+            deduplicar.assert_called_once_with(self.pasta.name, models.Meses.get().id)
         prestacao = models.PrestacoesContas.get()
         caminho = os.path.join(self.pasta.name, *prestacao.caminho_local.split('/'))
         with open(caminho, 'rb') as arquivo:
