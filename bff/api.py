@@ -246,6 +246,9 @@ class Api:
     def selecionar_arquivo(self):
         return self._tela_arquivos.selecionar_arquivo()
 
+    def contar_paginas_pdf(self, caminho):
+        return self._tela_arquivos.contar_paginas_pdf(caminho)
+
     def abrir_arquivo_local(self, caminho_local):
         return self._tela_arquivos.abrir_arquivo_local(caminho_local)
 

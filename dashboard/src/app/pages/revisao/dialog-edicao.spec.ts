@@ -95,10 +95,10 @@ describe('Edição de registros de revisão', () => {
     it('oferece seleção de páginas para PDF e mantém o erro ao salvar', async () => {
         const salvar = jasmine.createSpy().and.resolveTo({ status: 'error', message: 'Páginas inválidas' });
         window.pywebview = { api: { selecionar_arquivo: () => Promise.resolve({ status: 'success', data: 'C:/nota.PDF' }),
+            contar_paginas_pdf: () => Promise.resolve({ status: 'success', data: 4 }),
             get_condominio_config: () => Promise.resolve({ status: 'success', data: {} }), update_registro_revisado: salvar } };
         const componente = await criar('lancamentos', { id: 1, motivo_inconsistencia: '["Despesa sem comprovantes"]' });
-        componente.addDocumento();
-        await Promise.resolve();
+        await componente.addDocumento();
         expect(componente.etapaPaginas).toBe('pergunta');
         componente.confirmarDocumento(true);
         componente.paginas = '1,4-6';
@@ -108,5 +108,30 @@ describe('Edição de registros de revisão', () => {
         expect(salvar.calls.mostRecent().args[1].anexos_lista[0].paginas).toBe('1,4-6');
         expect(fechar).not.toHaveBeenCalled();
         expect(componente.saving).toBeFalse();
+    });
+
+    it('adiciona PDF de uma página sem perguntar', async () => {
+        const contar = jasmine.createSpy().and.resolveTo({ status: 'success', data: 1 });
+        window.pywebview = { api: { selecionar_arquivo: () => Promise.resolve({ status: 'success', data: 'C:/nota.pdf' }),
+            contar_paginas_pdf: contar, get_condominio_config: () => Promise.resolve({ status: 'success', data: {} }) } };
+        const componente = await criar('lancamentos', { id: 1, motivo_inconsistencia: '["Despesa sem comprovantes"]' });
+        await componente.addDocumento();
+        expect(contar).toHaveBeenCalledOnceWith('C:/nota.pdf');
+        expect(componente.etapaPaginas).toBeNull();
+        expect(componente.documentos.length).toBe(1);
+        expect(componente.documentos[0].paginas).toBeUndefined();
+    });
+
+    it('exibe erro e não adiciona PDF que não pode ser lido', async () => {
+        window.pywebview = { api: { selecionar_arquivo: () => Promise.resolve({ status: 'success', data: 'C:/nota.pdf' }),
+            contar_paginas_pdf: () => Promise.resolve({ status: 'error', message: 'PDF inválido' }),
+            get_condominio_config: () => Promise.resolve({ status: 'success', data: {} }) } };
+        const componente = await criar('lancamentos', { id: 1, motivo_inconsistencia: '["Despesa sem comprovantes"]' });
+        const mensagens = TestBed.inject(MessageService);
+        spyOn(mensagens, 'add');
+        await componente.addDocumento();
+        expect(mensagens.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'error', detail: 'PDF inválido' }));
+        expect(componente.documentos).toEqual([]);
+        expect(componente.etapaPaginas).toBeNull();
     });
 });

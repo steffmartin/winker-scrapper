@@ -12,6 +12,7 @@ if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
 from compartilhado import models
+from compartilhado.utils import logger
 
 
 def deduplicar_mes(raiz, mes_id):
@@ -40,12 +41,18 @@ def deduplicar_mes(raiz, mes_id):
     with models.db.atomic():
         for antigo, novo in mudancas.items():
             models.Anexos.update(caminho_local=novo).where(models.Anexos.caminho_local == antigo).execute()
+    for caminho in dict.fromkeys(mudancas.values()):
+        logger.debug('Arquivo mantido: %s', caminho)
     removidos = 0
-    for antigo in mudancas:
+    for antigo, novo in mudancas.items():
         if (not models.Anexos.select().where(models.Anexos.caminho_local == antigo).exists()
                 and not models.PrestacoesContas.select().where(models.PrestacoesContas.caminho_local == antigo).exists()):
             (Path(raiz) / antigo).unlink(missing_ok=True)
             removidos += 1
+            logger.debug('Arquivo duplicado removido: %s; referências apontam para: %s', antigo, novo)
+        else:
+            logger.debug('Arquivo duplicado mantido por outra referência: %s; anexos apontam para: %s', antigo, novo)
+    logger.info('%s %s: %s arquivo(s) duplicado(s) removido(s).', mes.condominio_id_id, mes.competencia, removidos)
     return removidos
 
 
@@ -59,7 +66,12 @@ def main():
     parser = argparse.ArgumentParser(description='Deduplica anexos por competência.')
     parser.add_argument('inicio', type=competencia)
     parser.add_argument('fim', type=competencia)
-    args = parser.parse_args()
+    interativo = len(sys.argv) == 1
+    if interativo:
+        valores = [input('Competência inicial (AAAA-MM): '), input('Competência final (AAAA-MM): ')]
+    else:
+        valores = None
+    args = parser.parse_args(valores)
     if args.inicio > args.fim:
         parser.error('A competência inicial deve ser anterior ou igual à final.')
     banco = RAIZ / 'compartilhado' / 'database' / 'winker_data.db'
@@ -68,10 +80,11 @@ def main():
     models.db.init(str(banco), pragmas={'foreign_keys': 1})
     try:
         for mes in models.Meses.select().where(models.Meses.competencia.between(args.inicio, args.fim)):
-            total = deduplicar_mes(RAIZ, mes.id)
-            print(f'{mes.condominio_id_id} {mes.competencia}: {total} arquivo(s) duplicado(s) removido(s).')
+            deduplicar_mes(RAIZ, mes.id)
     finally:
         models.db.close()
+    if interativo:
+        input('\nPressione Enter para fechar...')
 
 
 if __name__ == '__main__':

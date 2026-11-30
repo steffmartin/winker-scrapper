@@ -148,10 +148,12 @@ O projeto está organizado da seguinte maneira:
   `winker_data.db`) utilizado pelo extrator e lido pelo dashboard. Consulte o
   [`compartilhado/database/diagrama_er.md`](compartilhado/database/diagrama_er.md) para visualizar o diagrama de entidade-relacionamento completo
 
-Para deduplicar comprovantes retroativamente, execute na raiz
-`Deduplicar_Anexos.cmd 2025-01 2025-12`, informando as competências inicial e
-final inclusivas. A execução manual inclui todos os condomínios e meses no intervalo;
+Para deduplicar comprovantes retroativamente, abra o atalho `Deduplicar_Anexos.lnk`
+e informe as competências inicial e final inclusivas. Pela linha de comando, use
+`python -m extrator.deduplicar_anexos 2025-01 2025-12`. A execução manual inclui todos os condomínios e meses no intervalo;
 durante a extração, a deduplicação ocorre somente quando a prestação de contas é encontrada.
+No nível `DEBUG`, os registros mostram os arquivos mantidos, os duplicados removidos e os caminhos que os substituem.
+Para a execução manual no PowerShell, defina `$env:LOG_LEVEL = 'DEBUG'` antes de chamar o comando.
   das tabelas.
 * **[`dashboard/compilados/`](dashboard/compilados/)**: Contém os arquivos estáticos prontos para produção do
   frontend gerados pelo compilador do Angular.

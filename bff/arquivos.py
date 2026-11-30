@@ -43,6 +43,19 @@ class Arquivos:
     def __init__(self, contexto):
         self.ctx = contexto
 
+    def contar_paginas_pdf(self, caminho):
+        if self.ctx.init_error:
+            return {"status": "error", "message": self.ctx.init_error}
+        try:
+            from pypdf import PdfReader
+            with open(caminho, 'rb') as arquivo:
+                quantidade = len(PdfReader(arquivo).pages)
+            if quantidade < 1:
+                raise ValueError('O PDF não contém páginas.')
+            return {"status": "success", "data": quantidade}
+        except Exception as erro:
+            return {"status": "error", "message": f'Não foi possível ler o PDF: {erro}'}
+
     def selecionar_arquivo(self):
         if self.ctx.init_error:
             return {"status": "error", "message": self.ctx.init_error}

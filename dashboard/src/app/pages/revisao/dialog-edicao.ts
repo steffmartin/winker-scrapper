@@ -44,6 +44,7 @@ export class DialogEdicaoComponent implements OnInit {
     
     documentos: any[] = [];
     saving = false;
+    verificandoDocumento = false;
     documentoPendente: any = null;
     etapaPaginas: 'pergunta' | 'paginas' | null = null;
     paginas = '';
@@ -146,10 +147,12 @@ export class DialogEdicaoComponent implements OnInit {
 
     anexos_removidos_ids: number[] = [];
 
-    addDocumento() {
+    async addDocumento() {
         const pywebview = (window as any).pywebview;
         if (pywebview && pywebview.api) {
-            pywebview.api.selecionar_arquivo().then((res: any) => {
+            this.verificandoDocumento = true;
+            try {
+                const res = await pywebview.api.selecionar_arquivo();
                 if (res.status === 'success' && res.data) {
                     const path = res.data;
                     const nome = path.split('\\').pop().split('/').pop();
@@ -159,17 +162,32 @@ export class DialogEdicaoComponent implements OnInit {
                         isNew: true
                     };
                     if (this.tipo_tabela === 'lancamentos' && path.toLowerCase().endsWith('.pdf')) {
-                        this.documentoPendente = documento;
-                        this.paginas = '';
-                        this.etapaPaginas = 'pergunta';
+                        const contagem = await pywebview.api.contar_paginas_pdf(path);
+                        if (contagem.status !== 'success') {
+                            this.messageService.add({ severity: 'error', summary: 'Erro', detail: contagem.message });
+                            return;
+                        }
+                        if (contagem.data > 1) {
+                            this.documentoPendente = documento;
+                            this.paginas = '';
+                            this.etapaPaginas = 'pergunta';
+                        } else {
+                            this.documentos.push(documento);
+                            this.form.markAsDirty();
+                        }
                     } else {
                         this.documentos.push(documento);
+                        this.form.markAsDirty();
                     }
-                    this.cdr.detectChanges();
                 } else if (res.status === 'error') {
                     this.messageService.add({ severity: 'error', summary: 'Erro', detail: res.message });
                 }
-            });
+            } catch (erro) {
+                this.messageService.add({ severity: 'error', summary: 'Erro', detail: `Não foi possível verificar o documento: ${erro}` });
+            } finally {
+                this.verificandoDocumento = false;
+                this.cdr.detectChanges();
+            }
         } else {
             // Mock
             this.documentos.push({
@@ -203,6 +221,7 @@ export class DialogEdicaoComponent implements OnInit {
     }
 
     salvar() {
+        if (this.verificandoDocumento) return;
         const rawValues = this.form.getRawValue();
         if (this.tipo_tabela === 'lancamentos' && rawValues.apartamento && this.apartamentosList && this.apartamentosList.length > 0) {
             if (!this.apartamentosList.includes(rawValues.apartamento)) {

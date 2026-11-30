@@ -54,6 +54,20 @@ class RevisaoBancoIsoladoTest(unittest.TestCase):
         caminho = os.path.join(self.pasta.name, models.Anexos.get().caminho_local)
         self.assertEqual([int(p.mediabox.width) for p in PdfReader(caminho).pages], [100, 300, 400])
 
+    def test_contagem_paginas_e_erro_de_leitura(self):
+        caminho = os.path.join(self.pasta.name, 'teste.pdf')
+        escritor = PdfWriter()
+        for _ in range(2):
+            escritor.add_blank_page(width=100, height=100)
+        with open(caminho, 'wb') as arquivo:
+            escritor.write(arquivo)
+        self.assertEqual(self.api.contar_paginas_pdf(caminho), {'status': 'success', 'data': 2})
+        with open(caminho, 'wb') as arquivo:
+            arquivo.write(b'pdf invalido')
+        resultado = self.api.contar_paginas_pdf(caminho)
+        self.assertEqual(resultado['status'], 'error')
+        self.assertIn('Não foi possível ler o PDF', resultado['message'])
+
     def test_remover_anexo_compartilhado_preserva_arquivo(self):
         categoria = models.Categorias.create(mes_id=self.mes)
         sub = models.Subcategorias.create(categoria_id=categoria)

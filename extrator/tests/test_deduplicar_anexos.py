@@ -40,6 +40,30 @@ class DeduplicacaoTest(unittest.TestCase):
         self.assertTrue((self.pasta / 'c.pdf').exists())
         self.assertEqual(deduplicar_mes(self.temp.name, self.mes.id), 0)
 
+    def test_log_debug_identifica_arquivos_e_destino(self):
+        self.anexo('mantido.pdf', b'igual')
+        self.anexo('duplicado.pdf', b'igual')
+        self.anexo('unico.pdf', b'diferente')
+        with self.assertLogs('winker', level='DEBUG') as registros:
+            self.assertEqual(deduplicar_mes(self.temp.name, self.mes.id), 1)
+        mensagens = '\n'.join(registros.output)
+        self.assertIn('Arquivo mantido: anexos/1/202501/mantido.pdf', mensagens)
+        self.assertNotIn('unico.pdf', mensagens)
+        self.assertIn('Arquivo duplicado removido: anexos/1/202501/duplicado.pdf; referências apontam para: anexos/1/202501/mantido.pdf', mensagens)
+        self.assertIn('1 arquivo(s) duplicado(s) removido(s)', mensagens)
+        with self.assertLogs('winker', level='DEBUG') as registros:
+            self.assertEqual(deduplicar_mes(self.temp.name, self.mes.id), 0)
+        self.assertFalse(any('Arquivo mantido:' in mensagem for mensagem in registros.output))
+
+    def test_log_debug_registra_duplicado_retido_por_prestacao(self):
+        self.anexo('mantido.pdf', b'igual')
+        duplicado = self.anexo('duplicado.pdf', b'igual')
+        models.PrestacoesContas.create(mes_id=self.mes, caminho_local=duplicado.caminho_local)
+        with self.assertLogs('winker', level='DEBUG') as registros:
+            self.assertEqual(deduplicar_mes(self.temp.name, self.mes.id), 0)
+        self.assertIn('Arquivo duplicado mantido por outra referência: anexos/1/202501/duplicado.pdf', '\n'.join(registros.output))
+        self.assertTrue((self.pasta / 'duplicado.pdf').exists())
+
     def test_mesmo_conteudo_em_transacoes_e_competencias_distintas(self):
         primeiro = self.anexo('primeiro.pdf', b'mesmo documento')
         segunda_transacao = models.Transacoes.create(subcategoria_id=self.transacao.subcategoria_id)
@@ -83,3 +107,15 @@ class DeduplicacaoTest(unittest.TestCase):
             os.replace(raiz / 'teste.db', pasta_banco / 'winker_data.db')
             with patch('sys.argv', ['deduplicar', '2025-01', '2025-12']):
                 deduplicar_anexos.main()
+
+    def test_atalho_solicita_intervalo_interativamente(self):
+        raiz = Path(self.temp.name)
+        pasta_banco = raiz / 'compartilhado' / 'database'
+        pasta_banco.mkdir(parents=True)
+        models.db.close()
+        os.replace(raiz / 'teste.db', pasta_banco / 'winker_data.db')
+        with (patch.object(deduplicar_anexos, 'RAIZ', raiz),
+              patch('sys.argv', ['deduplicar']),
+              patch('builtins.input', side_effect=['2025-01', '2025-12', '']) as entrada):
+            deduplicar_anexos.main()
+        self.assertEqual(entrada.call_count, 3)
