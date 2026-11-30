@@ -5,6 +5,7 @@ import unittest
 
 from compartilhado import models
 from bff.main import Api
+from pypdf import PdfReader, PdfWriter
 
 
 class RevisaoBancoIsoladoTest(unittest.TestCase):
@@ -31,6 +32,27 @@ class RevisaoBancoIsoladoTest(unittest.TestCase):
         self.assertEqual(self.api.get_registros_nao_revisados('meses')['data'], [])
         revisados = self.api.get_registros_nao_revisados('meses', True)
         self.assertEqual([r['id'] for r in revisados['data']], [self.mes.id])
+
+    def test_paginas_pdf_validas_e_invalidas_na_revisao(self):
+        categoria = models.Categorias.create(mes_id=self.mes, tipo='D')
+        sub = models.Subcategorias.create(categoria_id=categoria, tipo='D')
+        transacao = models.Transacoes.create(subcategoria_id=sub, tipo='D', revisado_usuario=0)
+        origem = os.path.join(self.pasta.name, 'origem.pdf')
+        escritor = PdfWriter()
+        for largura in (100, 200, 300, 400):
+            escritor.add_blank_page(width=largura, height=100)
+        with open(origem, 'wb') as arquivo:
+            escritor.write(arquivo)
+        self.api._raiz_projeto = self.pasta.name
+        payload = {'id': transacao.id, 'revisado_usuario': 1,
+                   'anexos_lista': [{'caminho_local': origem, 'paginas': '1,3-5'}]}
+        self.assertEqual(self.api.update_registro_revisado('lancamentos', payload)['status'], 'error')
+        self.assertEqual(models.Anexos.select().count(), 0)
+        self.assertEqual(models.Transacoes.get_by_id(transacao.id).revisado_usuario, 0)
+        payload['anexos_lista'][0]['paginas'] = '1,3-4'
+        self.assertEqual(self.api.update_registro_revisado('lancamentos', payload)['status'], 'success')
+        caminho = os.path.join(self.pasta.name, models.Anexos.get().caminho_local)
+        self.assertEqual([int(p.mediabox.width) for p in PdfReader(caminho).pages], [100, 300, 400])
 
     def test_inicializacao_sem_banco_ou_sem_condominio_retorna_erro(self):
         ausente = Api(db_path=os.path.join(self.pasta.name, 'ausente.db'))

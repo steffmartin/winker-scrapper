@@ -91,4 +91,22 @@ describe('Edição de registros de revisão', () => {
         expect(componente.anexos_removidos_ids).toEqual([]);
         expect(componente.form.dirty).toBeTrue();
     });
+
+    it('oferece seleção de páginas para PDF e mantém o erro ao salvar', async () => {
+        const salvar = jasmine.createSpy().and.resolveTo({ status: 'error', message: 'Páginas inválidas' });
+        window.pywebview = { api: { selecionar_arquivo: () => Promise.resolve({ status: 'success', data: 'C:/nota.PDF' }),
+            get_condominio_config: () => Promise.resolve({ status: 'success', data: {} }), update_registro_revisado: salvar } };
+        const componente = await criar('lancamentos', { id: 1, motivo_inconsistencia: '["Despesa sem comprovantes"]' });
+        componente.addDocumento();
+        await Promise.resolve();
+        expect(componente.etapaPaginas).toBe('pergunta');
+        componente.confirmarDocumento(true);
+        componente.paginas = '1,4-6';
+        componente.confirmarDocumento(true);
+        componente.salvar();
+        await Promise.resolve();
+        expect(salvar.calls.mostRecent().args[1].anexos_lista[0].paginas).toBe('1,4-6');
+        expect(fechar).not.toHaveBeenCalled();
+        expect(componente.saving).toBeFalse();
+    });
 });

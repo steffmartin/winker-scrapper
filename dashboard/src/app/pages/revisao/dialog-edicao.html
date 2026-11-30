@@ -89,3 +89,21 @@
         </div>
     </div>
 </form>
+
+<p-dialog header="Páginas do PDF" [visible]="etapaPaginas !== null" [modal]="true" [closable]="false" [appendTo]="'body'">
+    <ng-container *ngIf="etapaPaginas === 'pergunta'">
+        <p>Deseja escolher páginas específicas deste PDF?</p>
+        <div class="flex justify-end gap-2 mt-4">
+            <p-button label="Não" severity="secondary" (onClick)="confirmarDocumento(false)"></p-button>
+            <p-button label="Sim" (onClick)="confirmarDocumento(true)"></p-button>
+        </div>
+    </ng-container>
+    <ng-container *ngIf="etapaPaginas === 'paginas'">
+        <label for="paginas-pdf">Informe as páginas ou intervalos, por exemplo: 1,4-6,11,30</label>
+        <input pInputText id="paginas-pdf" [(ngModel)]="paginas" class="w-full mt-2" />
+        <div class="flex justify-end gap-2 mt-4">
+            <p-button label="Cancelar" severity="secondary" (onClick)="etapaPaginas = null; documentoPendente = null"></p-button>
+            <p-button label="Adicionar" (onClick)="confirmarDocumento(true)"></p-button>
+        </div>
+    </ng-container>
+</p-dialog>

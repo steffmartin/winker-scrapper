@@ -1,6 +1,6 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
 import { DynamicDialogRef, DynamicDialogConfig } from 'primeng/dynamicdialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -11,6 +11,7 @@ import { ChipModule } from 'primeng/chip';
 import { TooltipModule } from 'primeng/tooltip';
 import { SelectModule } from 'primeng/select';
 import { ConfirmationService, MessageService } from 'primeng/api';
+import { DialogModule } from 'primeng/dialog';
 
 @Component({
     selector: 'app-dialog-edicao',
@@ -28,7 +29,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
     `],
     imports: [
         CommonModule, ReactiveFormsModule, InputTextModule, InputNumberModule,
-        DatePickerModule, ToggleSwitchModule, ButtonModule, ChipModule, TooltipModule, SelectModule
+        DatePickerModule, ToggleSwitchModule, ButtonModule, ChipModule, TooltipModule, SelectModule, DialogModule, FormsModule
     ],
     templateUrl: './dialog-edicao.html'
 })
@@ -43,6 +44,9 @@ export class DialogEdicaoComponent implements OnInit {
     
     documentos: any[] = [];
     saving = false;
+    documentoPendente: any = null;
+    etapaPaginas: 'pergunta' | 'paginas' | null = null;
+    paginas = '';
     
     constructor(
         public ref: DynamicDialogRef,
@@ -149,11 +153,18 @@ export class DialogEdicaoComponent implements OnInit {
                 if (res.status === 'success' && res.data) {
                     const path = res.data;
                     const nome = path.split('\\').pop().split('/').pop();
-                    this.documentos.push({
+                    const documento = {
                         caminho_local: path,
                         nome_original: nome,
                         isNew: true
-                    });
+                    };
+                    if (this.tipo_tabela === 'lancamentos' && path.toLowerCase().endsWith('.pdf')) {
+                        this.documentoPendente = documento;
+                        this.paginas = '';
+                        this.etapaPaginas = 'pergunta';
+                    } else {
+                        this.documentos.push(documento);
+                    }
                     this.cdr.detectChanges();
                 } else if (res.status === 'error') {
                     this.messageService.add({ severity: 'error', summary: 'Erro', detail: res.message });
@@ -167,6 +178,18 @@ export class DialogEdicaoComponent implements OnInit {
                 isNew: true
             });
         }
+    }
+
+    confirmarDocumento(selecionarPaginas: boolean) {
+        if (selecionarPaginas && this.etapaPaginas === 'pergunta') {
+            this.etapaPaginas = 'paginas';
+            return;
+        }
+        if (selecionarPaginas) this.documentoPendente.paginas = this.paginas;
+        this.documentos.push(this.documentoPendente);
+        this.documentoPendente = null;
+        this.etapaPaginas = null;
+        this.form.markAsDirty();
     }
 
     removerDocumento(index: number) {

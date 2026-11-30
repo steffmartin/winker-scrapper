@@ -4,11 +4,39 @@ import json
 import os
 import subprocess
 import sys
+import io
+import re
 from datetime import datetime
 
 from compartilhado import models
 from compartilhado.utils import logger
 from bff.validacao import validar_margem_encargos
+
+
+def extrair_paginas_pdf(caminho, paginas):
+    """Gera um PDF em memória, validando toda a seleção antes de gravar."""
+    from pypdf import PdfReader, PdfWriter
+
+    try:
+        leitor = PdfReader(caminho)
+        selecionadas = []
+        for trecho in paginas.split(','):
+            match = re.fullmatch(r'\s*(\d+)\s*(?:-\s*(\d+)\s*)?', trecho)
+            if not match:
+                raise ValueError('formato inválido')
+            inicio = int(match.group(1))
+            fim = int(match.group(2) or inicio)
+            if inicio < 1 or fim < inicio or fim > len(leitor.pages):
+                raise ValueError(f'intervalo fora do PDF (1 a {len(leitor.pages)})')
+            selecionadas.extend(range(inicio - 1, fim))
+        escritor = PdfWriter()
+        for pagina in selecionadas:
+            escritor.add_page(leitor.pages[pagina])
+        saida = io.BytesIO()
+        escritor.write(saida)
+        return saida.getvalue()
+    except Exception as erro:
+        raise ValueError(f'Não foi possível extrair as páginas: {erro}') from erro
 
 
 class Arquivos:

@@ -9,6 +9,7 @@ from datetime import datetime
 from compartilhado import models
 from compartilhado.utils import logger
 from bff.validacao import validar_margem_encargos
+from bff.arquivos import extrair_paginas_pdf
 
 
 class Revisao:
@@ -149,6 +150,16 @@ class Revisao:
             registro_id = payload.get('id')
             if not registro_id:
                 return {"status": "error", "message": "ID não informado."}
+
+            # Preparar todas as extrações antes de qualquer alteração no banco ou disco.
+            pdfs = {}
+            if tipo_tabela == 'lancamentos':
+                for indice, documento in enumerate(payload.get('anexos_lista', [])):
+                    if 'paginas' in documento:
+                        caminho = documento.get('caminho_local', '')
+                        if not os.path.isabs(caminho) or not caminho.lower().endswith('.pdf'):
+                            raise ValueError('A seleção de páginas exige um arquivo PDF válido.')
+                        pdfs[indice] = extrair_paginas_pdf(caminho, documento['paginas'])
                 
             with models.db.atomic():
                 if tipo_tabela == 'meses':
@@ -239,7 +250,7 @@ class Revisao:
                                 pass
 
                     if 'anexos_lista' in payload:
-                        for p in payload['anexos_lista']:
+                        for indice, p in enumerate(payload['anexos_lista']):
                             if 'caminho_local' in p and os.path.isabs(p['caminho_local']):
                                 abs_path = p['caminho_local']
                                 mes = reg.subcategoria_id.categoria_id.mes_id
@@ -249,7 +260,11 @@ class Revisao:
                                 import uuid
                                 ext_real = os.path.splitext(abs_path)[1].lstrip('.')
                                 dest_path = os.path.join(dest_dir, f"transacao_{reg.id}_{uuid.uuid4().hex[:6]}.{ext_real}")
-                                shutil.copy2(abs_path, dest_path)
+                                if indice in pdfs:
+                                    with open(dest_path, 'wb') as arquivo:
+                                        arquivo.write(pdfs[indice])
+                                else:
+                                    shutil.copy2(abs_path, dest_path)
                                 rel_path = f"anexos/{mes.condominio_id}/{chave_unica}/{os.path.basename(dest_path)}"
                                 models.Anexos.create(
                                     transacao_id=reg.id,
