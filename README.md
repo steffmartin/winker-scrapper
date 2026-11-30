@@ -152,6 +152,7 @@ Para deduplicar comprovantes retroativamente, abra o atalho `Deduplicar_Anexos.l
 e informe as competências inicial e final inclusivas. Pela linha de comando, use
 `python -m extrator.deduplicar_anexos 2025-01 2025-12`. A execução manual inclui todos os condomínios e meses no intervalo;
 durante a extração, a deduplicação ocorre somente quando a prestação de contas é encontrada.
+São deduplicados arquivos com conteúdo e extensão iguais, sem distinguir maiúsculas de minúsculas na extensão.
 No nível `DEBUG`, os registros mostram os arquivos mantidos, os duplicados removidos e os caminhos que os substituem.
 Para a execução manual no PowerShell, defina `$env:LOG_LEVEL = 'DEBUG'` antes de chamar o comando.
   das tabelas.

@@ -32,7 +32,7 @@ def deduplicar_mes(raiz, mes_id):
         with caminho.open('rb') as arquivo:
             for bloco in iter(lambda: arquivo.read(1024 * 1024), b''):
                 digest.update(bloco)
-        candidatos = grupos.setdefault((caminho.stat().st_size, digest.digest()), [])
+        candidatos = grupos.setdefault((caminho.suffix.casefold(), caminho.stat().st_size, digest.digest()), [])
         original = next((item for item in candidatos if filecmp.cmp(caminho, item[0], shallow=False)), None)
         if original is None:
             candidatos.append((caminho, anexo.caminho_local))

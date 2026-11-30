@@ -40,6 +40,18 @@ class DeduplicacaoTest(unittest.TestCase):
         self.assertTrue((self.pasta / 'c.pdf').exists())
         self.assertEqual(deduplicar_mes(self.temp.name, self.mes.id), 0)
 
+    def test_deduplica_extensoes_iguais_sem_distinguir_maiusculas(self):
+        primeiro = self.anexo('primeiro.PDF', b'mesmo conteudo')
+        segundo = self.anexo('segundo.pdf', b'mesmo conteudo')
+        diferente = self.anexo('terceiro.bin', b'mesmo conteudo')
+        self.assertEqual(deduplicar_mes(self.temp.name, self.mes.id), 1)
+        self.assertEqual(models.Anexos.get_by_id(segundo.id).caminho_local, primeiro.caminho_local)
+        self.assertEqual(models.Anexos.get_by_id(diferente.id).caminho_local, diferente.caminho_local)
+        self.assertTrue((self.pasta / 'primeiro.PDF').is_file())
+        self.assertFalse((self.pasta / 'segundo.pdf').exists())
+        self.assertTrue((self.pasta / 'terceiro.bin').is_file())
+        self.assertEqual(deduplicar_mes(self.temp.name, self.mes.id), 0)
+
     def test_log_debug_identifica_arquivos_e_destino(self):
         self.anexo('mantido.pdf', b'igual')
         self.anexo('duplicado.pdf', b'igual')
