@@ -170,7 +170,7 @@ def main():
     window.events.closing += on_closing
     
     # Inicia o loop de eventos
-    webview.start()
+    webview.start(icon=os.path.join(project_root, 'dashboard', 'public', 'icone-dashboard.ico'))
 
 if __name__ == "__main__":
     main()

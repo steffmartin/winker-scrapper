@@ -1255,7 +1255,7 @@ class TestRunDashboard(unittest.TestCase):
             api = api_cls.return_value
             api.prefs_cache = {'darkTheme': True}
             rd_mod.main()
-            wv.start.assert_called_once()
+            wv.start.assert_called_once_with(icon=os.path.join(self.temp_root, 'dashboard', 'public', 'icone-dashboard.ico'))
             on_closing = janela.events.closing.handlers[0]
             api.salvar_preferencias = MagicMock()
             on_closing()
@@ -1280,7 +1280,7 @@ class TestRunDashboard(unittest.TestCase):
             wv.create_window.return_value = janela2
             rd_mod.main()
             self.assertEqual(wv.create_window.call_count, 2)
-            wv.start.assert_called_once()
+            wv.start.assert_called_once_with(icon=os.path.join(self.temp_root, 'dashboard', 'public', 'icone-dashboard.ico'))
         # node_modules ausente + npm install falha -> sys.exit(1)
         janela3 = nova_janela()
         with patch('os.path.exists', side_effect=lambda p: p.endswith('winker_data.db')), \

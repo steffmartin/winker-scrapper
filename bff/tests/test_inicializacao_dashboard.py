@@ -37,7 +37,8 @@ class InicializacaoDashboardTest(unittest.TestCase):
         self.assertIn('Banco de Dados Não Encontrado', chamada['html'])
         self.assertIs(chamada['js_api'], self.api)
         self.npm.assert_not_called()
-        self.webview.start.assert_called_once_with()
+        self.webview.start.assert_called_once_with(
+            icon=os.path.join(self.raiz, 'dashboard', 'public', 'icone-dashboard.ico'))
 
     def test_build_existente_abre_splash_e_janela_oculta(self):
         self.criar('compartilhado', 'database', 'winker_data.db')
