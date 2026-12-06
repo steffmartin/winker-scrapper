@@ -90,21 +90,20 @@ def extract_inadimplencia_boleto(page, context, raiz_projeto=None):
         logger.debug(f"Botão de filtro não encontrado ou erro ao clicar: {e}")
 
     try:
-        page.wait_for_selector(".list-group-item", timeout=15000)
+        page.wait_for_selector("#boletos .list-group-item", timeout=15000)
     except Exception:
         logger.warning("Aviso: Nenhum boleto listado na página de boletos.")
         return None, None, None, administradora, telefone
-        
-    badge_btn = None
 
-    # Pegar o ÚLTIMO boleto da lista sempre, independente de tags ('Pago', 'Ver boleto', etc).
-    loc_ultimo_item = page.locator(".list-group-item").last
+    badge_btn = None
+    loc_ultimo_item = page.locator("#boletos .list-group-item").last
     if loc_ultimo_item.count() > 0:
-        # Procura por botões/links conhecidos dentro do último item ou fallback para qualquer âncora
-        loc_botao = loc_ultimo_item.locator("a.badge, a:has-text('Ver boleto'), a:has-text('Pago'), a").first
+        loc_botao = loc_ultimo_item.locator(
+            "a.badge, a:has-text('Ver boleto'), a:has-text('Pago'), a"
+        ).first
         if loc_botao.count() > 0:
             badge_btn = loc_botao
-    
+
     if not badge_btn or badge_btn.count() == 0:
         logger.warning("Aviso: Botão de download/visualização do boleto não encontrado.")
         return None, None, None, administradora, telefone

@@ -93,8 +93,8 @@ def extrair_prestacao_contas(page_pc, iframe_pc, page_pc2, page_pc3, context,
         try:
             page_pc3.bring_to_front()
             search_term = f"{str(mes_num).zfill(2)}-{ano_item}"
-            page_pc3.get_by_placeholder("Pesquisar").fill(search_term)
-            page_pc3.get_by_placeholder("Pesquisar").press("Enter")
+            page_pc3.get_by_placeholder("Pesquisar", exact=True).fill(search_term)
+            page_pc3.get_by_placeholder("Pesquisar", exact=True).press("Enter")
             page_pc3.wait_for_load_state("networkidle")
 
             cell = page_pc3.locator("td a").filter(has_text=re.compile(rf"{search_term}$")).first
@@ -136,8 +136,8 @@ def extrair_prestacao_contas(page_pc, iframe_pc, page_pc2, page_pc3, context,
             try:
                 page_pc2.bring_to_front()
                 search_term = f"{str(mes_num).zfill(2)}-{ano_item}"
-                page_pc2.get_by_placeholder("Pesquisar").fill(search_term)
-                page_pc2.get_by_placeholder("Pesquisar").press("Enter")
+                page_pc2.get_by_placeholder("Pesquisar", exact=True).fill(search_term)
+                page_pc2.get_by_placeholder("Pesquisar", exact=True).press("Enter")
                 page_pc2.wait_for_load_state("networkidle")
 
                 cell = page_pc2.locator("td a").filter(has_text=re.compile(rf"{search_term}$")).first

@@ -56,17 +56,20 @@ class ExtracaoCondominioTest(unittest.TestCase):
         filtro = MagicMock()
         filtro.first.count.return_value = 1
         filtro.first.is_visible.return_value = True
-        item = MagicMock()
-        item.last.count.return_value = 1
-        botao = item.last.locator.return_value.first
+        itens = MagicMock()
+        ultimo_item = itens.last
+        ultimo_item.count.return_value = 1
+        botao = ultimo_item.locator.return_value.first
         botao.count.return_value = 1
         confirmacao = MagicMock()
         seletores = {'strong, .panel-heading, div.alert.alert-info': cabecalho,
                      "#boletos button:has-text('Filtrar')": filtro,
-                     '.list-group-item': item, 'button.swal2-confirm': confirmacao}
+                     '#boletos .list-group-item': itens,
+                     'button.swal2-confirm': confirmacao}
         pagina.locator.side_effect = lambda seletor: seletores[seletor]
         with tempfile.TemporaryDirectory() as pasta, patch('extrator.inadimplencia.project_root', pasta):
-            def baixar(contexto, botao, destino, **kwargs):
+            def baixar(contexto, botao_selecionado, destino, **kwargs):
+                self.assertIs(botao_selecionado, botao)
                 caminho = os.path.join(destino, 'boleto.pdf')
                 with open(caminho, 'wb') as arquivo:
                     arquivo.write(b'%PDF-ficticio')
@@ -76,6 +79,7 @@ class ExtracaoCondominioTest(unittest.TestCase):
                 resultado = extrator.extract_inadimplencia_boleto(pagina, contexto)
             self.assertEqual(resultado, ('2025-01-31', 3, 500, 'Administradora Exemplo', ['11999998888']))
             self.assertEqual(os.listdir(os.path.join(pasta, 'anexos', 'temp')), [])
+        pagina.wait_for_selector.assert_called_once_with('#boletos .list-group-item', timeout=15000)
         filtro.first.click.assert_called_once_with()
 
     def test_boleto_ausente_preserva_dados_da_administradora(self):
@@ -84,7 +88,6 @@ class ExtracaoCondominioTest(unittest.TestCase):
         pagina.locator.return_value.first.count.return_value = 0
         pagina.wait_for_selector.side_effect = TimeoutError('sem boleto')
         self.assertEqual(extrator.extract_inadimplencia_boleto(pagina, MagicMock()), (None, None, None, None, []))
-
 
 if __name__ == '__main__':
     unittest.main()
